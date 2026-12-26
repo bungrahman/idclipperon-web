@@ -17,19 +17,19 @@ export default function SettingsSection() {
     setLocalKeys(empty); setKeys(empty)
   }
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="w-full space-y-4">
       <div>
         <h1 className="text-xl md:text-2xl font-bold text-slate-900 mb-1">Settings</h1>
         <p className="text-xs md:text-sm text-slate-400">API key kamu sendiri (BYOK)</p>
       </div>
       <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-[24px] p-4 flex gap-3">
         <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-        <p className="text-sm text-emerald-200">
+        <p className="text-sm text-emerald-800">
           Key hanya disimpan di browser ini dan dikirim saat kamu memproses video.
           Server tidak menyimpan key kamu. Kuota gratis Groq/Gemini terpakai dari akunmu sendiri.
         </p>
       </div>
-      <div className="bg-white border border-slate-200/70 rounded-[24px] p-4 md:p-6 space-y-5">
+      <div className="bg-[#F7F9FD] border border-slate-200/70 rounded-[20px] p-4 md:p-5 space-y-5">
         {FIELDS.map((f) => (
           <div key={f.id}>
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700 mb-1">

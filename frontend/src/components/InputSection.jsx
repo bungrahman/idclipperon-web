@@ -3,7 +3,7 @@ import { apiFetch, getKeys } from '../api'
 import { saveClipToHistory } from '../historyStore'
 import { Video, Wand2, Settings2, Upload, FileVideo, Music, Image as ImageIcon, Type, Palette, Link2, Download } from 'lucide-react'
 
-export default function InputSection({ setClips, setLoading, setVideoData }) {
+export default function InputSection({ setClips, setLoading, setVideoData, extraCards }) {
     const [file, setFile] = useState(null)
     const [sourceTab, setSourceTab] = useState('youtube') // 'youtube' | 'upload'
     const [ytUrl, setYtUrl] = useState('')
@@ -157,6 +157,7 @@ export default function InputSection({ setClips, setLoading, setVideoData }) {
                 saveClipToHistory(entry).catch(() => {})
             }
             if (!generated.length) throw new Error('Tidak ada klip yang berhasil dibuat.')
+            localStorage.setItem('idclipperon_videos_processed', String(Number(localStorage.getItem('idclipperon_videos_processed') || 0) + 1))
             setClips(generated)
             setLoading(false)
         } catch (err) {
@@ -167,24 +168,28 @@ export default function InputSection({ setClips, setLoading, setVideoData }) {
     }
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Input Source Card */}
-            <div className="bg-white border border-slate-200/70 rounded-[24px] p-4 md:p-6 backdrop-blur-sm">
-                <div className="flex items-center gap-2 mb-4">
-                    <FileVideo className="w-5 h-5 text-[#5F7FE8]" />
-                    <h3 className="text-lg font-semibold text-slate-900">Video Source</h3>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+            {/* Tab pill + panel sumber besar berwarna lembut */}
+            <div>
+                <div className="flex flex-wrap items-center gap-2 mb-3">
+                    {[['youtube','Dari YouTube'],['upload','Upload File']].map(([id,label]) => (
+                        <button key={id} type="button" onClick={() => setSourceTab(id)}
+                            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${sourceTab === id ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-500 hover:text-slate-800'}`}>
+                            {label}
+                        </button>
+                    ))}
+                    <span className="ml-auto hidden sm:flex items-center gap-1.5 text-[11px] text-slate-400"><FileVideo className="w-3.5 h-3.5" /> Maks 720p · pipeline maks 60 menit</span>
                 </div>
-
-                    <div className="flex bg-slate-100 p-1 rounded-lg w-full sm:w-fit mb-4">
-                        <button type="button" onClick={() => setSourceTab('youtube')}
-                            className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-semibold transition-all ${sourceTab === 'youtube' ? 'bg-[#7E9BF3] text-white' : 'text-slate-400 hover:text-slate-700'}`}>
-                            Dari YouTube
-                        </button>
-                        <button type="button" onClick={() => setSourceTab('upload')}
-                            className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-semibold transition-all ${sourceTab === 'upload' ? 'bg-[#7E9BF3] text-white' : 'text-slate-400 hover:text-slate-700'}`}>
-                            Upload File
-                        </button>
+                <div className="relative overflow-hidden rounded-[22px] border border-emerald-900/5 bg-[linear-gradient(120deg,#DDEEE7,#E3ECFA_70%)] p-4 sm:p-5">
+                    <div aria-hidden="true" className="pointer-events-none absolute right-5 bottom-0 hidden md:flex items-end gap-1.5 opacity-35">
+                        {[34,52,40,68,48,84,58,96,64,44,72,54].map((h,i) => (
+                            <span key={i} style={{height:h}} className={`w-4 rounded-t-md ${i===7?'bg-slate-900':'bg-slate-400/70'}`} />
+                        ))}
                     </div>
+                    <div className="relative max-w-[760px]">
+                    <h3 className="text-base font-extrabold text-slate-950 mb-0.5">Video Source</h3>
+                    <p className="text-[11px] text-slate-500 mb-4">Tempel URL YouTube atau upload file. Video diteruskan ke browser kamu, tidak disimpan di server.</p>
+
                     {sourceTab === 'youtube' ? (
                     <div>
                         <label className="block text-slate-600 text-sm font-medium mb-2">URL YouTube</label>
@@ -193,14 +198,14 @@ export default function InputSection({ setClips, setLoading, setVideoData }) {
                                 <Link2 className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                                 <input type="url" value={ytUrl} onChange={(e) => setYtUrl(e.target.value)}
                                     placeholder="https://www.youtube.com/watch?v=..."
-                                    className="w-full bg-slate-100 border border-slate-200 rounded-lg pl-9 pr-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#7E9BF3]" />
+                                    className="w-full bg-white/90 border border-white rounded-full pl-9 pr-4 py-3 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#7E9BF3]/60" />
                             </div>
                             <button type="button" onClick={handleFetchYoutube} disabled={fetching || !ytUrl.trim()}
-                                className="bg-[#5F7FE8] hover:bg-[#4E6FE0] disabled:opacity-50 text-white font-semibold px-5 py-2.5 rounded-lg text-sm flex items-center justify-center gap-2">
+                                className="bg-slate-950 hover:bg-slate-800 disabled:opacity-40 text-white font-bold px-5 py-3 rounded-full text-sm flex items-center justify-center gap-2 shrink-0">
                                 <Download className="w-4 h-4" /> {fetching ? 'Mengambil...' : 'Ambil Video'}
                             </button>
                         </div>
-                        {fetchMsg && <p className="text-xs text-blue-300 mt-3">{fetchMsg}</p>}
+                        {fetchMsg && <p className="text-xs text-[#3556B8] font-medium mt-3">{fetchMsg}</p>}
                         {fetchPct !== null && (
                             <div className="h-2 bg-slate-100 rounded-full mt-2 overflow-hidden">
                                 <div className="h-full bg-[#7E9BF3] transition-all" style={{ width: `${fetchPct}%` }} />
@@ -212,7 +217,7 @@ export default function InputSection({ setClips, setLoading, setVideoData }) {
                     ) : (
                     <div>
                         <label className="block text-slate-600 text-sm font-medium mb-2">Select Video File</label>
-                        <div className="border-2 border-dashed border-slate-200 rounded-xl p-8 text-center hover:border-[#7E9BF3]/50 transition-colors bg-slate-50">
+                        <div className="border-2 border-dashed border-slate-300/70 rounded-[18px] p-7 text-center hover:border-[#7E9BF3]/60 transition-colors bg-white/60">
                             <input
                                 type="file"
                                 accept="video/*"
@@ -228,41 +233,42 @@ export default function InputSection({ setClips, setLoading, setVideoData }) {
                         </div>
                     </div>
                     )}
-                    <p className="text-xs text-slate-500 mt-3">Video diproses di browser kamu. Upload tidak dikirim ke server; dari YouTube diteruskan tanpa disimpan.</p>
+                    </div>
+                </div>
             </div>
 
-            {/* Mode Selection Card */}
-            <div className="bg-white border border-slate-200/70 rounded-[24px] p-4 md:p-6 backdrop-blur-sm">
-                <div className="flex items-center gap-2 mb-4">
-                    <Wand2 className="w-5 h-5 text-[#5F7FE8]" />
-                    <h3 className="text-lg font-semibold text-slate-900">Clipping Mode</h3>
+            {/* Baris kartu padat: mode + riwayat + status */}
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-stretch">
+            <div className="bg-[#F7F9FD] border border-slate-200/70 rounded-[20px] p-4">
+                <div className="flex items-center gap-2 mb-3">
+                    <Wand2 className="w-4 h-4 text-[#5F7FE8]" />
+                    <h3 className="text-sm font-bold text-slate-900">Clipping Mode</h3>
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-2.5">
                     <div
                         onClick={() => setMode('viral')}
-                        className={`cursor-pointer p-5 rounded-xl border-2 transition-all ${mode === 'viral' ? 'bg-[#E4EBFD] border-[#7E9BF3] shadow-lg shadow-blue-200/60' : 'bg-slate-50 border-slate-200 hover:border-[#7E9BF3]/50'}`}
+                        className={`cursor-pointer p-3.5 rounded-[16px] border transition-all ${mode === 'viral' ? 'bg-[#E4EBFD] border-[#7E9BF3] shadow-lg shadow-blue-200/60' : 'bg-slate-50 border-slate-200 hover:border-[#7E9BF3]/50'}`}
                     >
                         <div className="flex items-center gap-3 mb-3">
                             <div className={`p-2.5 rounded-lg ${mode === 'viral' ? 'bg-[#7E9BF3] text-white' : 'bg-slate-200 text-slate-400'}`}>
                                 <Wand2 className="w-5 h-5" />
                             </div>
-                            <h4 className="font-semibold text-lg text-slate-900">Auto Viral</h4>
+                            <h4 className="font-bold text-sm text-slate-900">Auto Viral</h4>
                         </div>
-                        <p className="text-slate-400 text-sm">AI automatically detects viral moments (30s - 3m).</p>
+                        <p className="text-slate-400 text-xs">AI automatically detects viral moments (30s - 3m).</p>
                     </div>
 
                     <div
                         onClick={() => setMode('manual')}
-                        className={`cursor-pointer p-5 rounded-xl border-2 transition-all ${mode === 'manual' ? 'bg-[#E4EBFD] border-[#7E9BF3] shadow-lg shadow-blue-200/60' : 'bg-slate-50 border-slate-200 hover:border-[#7E9BF3]/50'}`}
+                        className={`cursor-pointer p-3.5 rounded-[16px] border transition-all ${mode === 'manual' ? 'bg-[#E4EBFD] border-[#7E9BF3] shadow-lg shadow-blue-200/60' : 'bg-slate-50 border-slate-200 hover:border-[#7E9BF3]/50'}`}
                     >
                         <div className="flex items-center gap-3 mb-3">
                             <div className={`p-2.5 rounded-lg ${mode === 'manual' ? 'bg-[#7E9BF3] text-white' : 'bg-slate-200 text-slate-400'}`}>
                                 <Settings2 className="w-5 h-5" />
                             </div>
-                            <h4 className="font-semibold text-lg text-slate-900">Manual Split</h4>
+                            <h4 className="font-bold text-sm text-slate-900">Manual Split</h4>
                         </div>
-                        <p className="text-slate-400 text-sm mb-3">Split video into equal parts manually.</p>
+                        <p className="text-slate-400 text-xs mb-2">Split video into equal parts manually.</p>
 
                         {mode === 'manual' && (
                             <div className="flex items-center gap-3 bg-white p-3 rounded-lg mt-3">
@@ -280,12 +286,15 @@ export default function InputSection({ setClips, setLoading, setVideoData }) {
                     </div>
                 </div>
             </div>
+            {extraCards}
+            </div>
 
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5 items-start">
             {/* Video Settings Card */}
-            <div className="bg-white border border-slate-200/70 rounded-[24px] p-4 md:p-6 backdrop-blur-sm">
+            <div className="bg-[#F7F9FD] border border-slate-200/70 rounded-[20px] p-4">
                 <div className="flex items-center gap-2 mb-4">
                     <Settings2 className="w-5 h-5 text-[#5F7FE8]" />
-                    <h3 className="text-lg font-semibold text-slate-900">Video Settings</h3>
+                    <h3 className="text-sm font-bold text-slate-900">Video Settings</h3>
                 </div>
 
                 <div className="space-y-4">
@@ -333,10 +342,10 @@ export default function InputSection({ setClips, setLoading, setVideoData }) {
             </div>
 
             {/* Captions Card */}
-            <div className="bg-white border border-slate-200/70 rounded-[24px] p-4 md:p-6 backdrop-blur-sm">
+            <div className="bg-[#F7F9FD] border border-slate-200/70 rounded-[20px] p-4">
                 <div className="flex items-center gap-2 mb-4">
                     <Type className="w-5 h-5 text-[#5F7FE8]" />
-                    <h3 className="text-lg font-semibold text-slate-900">Captions</h3>
+                    <h3 className="text-sm font-bold text-slate-900">Captions</h3>
                 </div>
 
                 <div className="space-y-4">
@@ -421,10 +430,10 @@ export default function InputSection({ setClips, setLoading, setVideoData }) {
             </div>
 
             {/* Enhancements Card */}
-            <div className="bg-white border border-slate-200/70 rounded-[24px] p-4 md:p-6 backdrop-blur-sm">
+            <div className="bg-[#F7F9FD] border border-slate-200/70 rounded-[20px] p-4 xl:col-span-2">
                 <div className="flex items-center gap-2 mb-4">
                     <Palette className="w-5 h-5 text-[#5F7FE8]" />
-                    <h3 className="text-lg font-semibold text-slate-900">Extra Enhancements</h3>
+                    <h3 className="text-sm font-bold text-slate-900">Extra Enhancements</h3>
                 </div>
 
                 <div className="space-y-4">
@@ -456,11 +465,12 @@ export default function InputSection({ setClips, setLoading, setVideoData }) {
                 </div>
             </div>
 
+            </div>
             {/* Submit Button */}
             <button
                 type="submit"
                 disabled={!file}
-                className="w-full bg-gradient-to-r from-[#7E9BF3] to-[#5F7FE8] hover:from-[#6B8AF0] hover:to-[#4E6FE0] text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200/70 transition-all disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.01] active:scale-[0.99]"
+                className="w-full bg-slate-950 hover:bg-slate-800 text-white font-bold py-3.5 rounded-full shadow-lg shadow-slate-900/20 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
                 Generate Clips
             </button>
