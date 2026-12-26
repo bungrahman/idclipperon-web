@@ -11,6 +11,25 @@ const META_PROMPT = `You are an expert video editor. Based on the transcript seg
 If transcript is INDONESIAN, Title/Desc MUST be INDONESIAN. If ENGLISH, MUST be ENGLISH.
 Return RAW JSON ONLY: {"title":"...","description":"...","hashtags":["#tag1"]}`
 
+// AI mengembalikan hashtag berformat "#Tag"; normalisasi jadi tanpa pagar
+// supaya UI/Copy Meta yang menambah pagar tidak menghasilkan "##Tag".
+function normalizeHashtags(tags) {
+  const seen = new Set(); const out = []
+  for (const t of Array.isArray(tags) ? tags : []) {
+    const clean = String(t || '').trim().replace(/^#+/, '').replace(/\s+/g, '')
+    if (!clean || seen.has(clean.toLowerCase())) continue
+    seen.add(clean.toLowerCase()); out.push(clean)
+  }
+  return out
+}
+function normalizeResult(result) {
+  if (Array.isArray(result)) return result.map((r) =>
+    r && typeof r === 'object' ? { ...r, hashtags: normalizeHashtags(r.hashtags) } : r)
+  if (result && typeof result === 'object' && 'hashtags' in result)
+    return { ...result, hashtags: normalizeHashtags(result.hashtags) }
+  return result
+}
+
 function parseJsonLoose(text) {
   const clean = String(text).replace(/```json/g, '').replace(/```/g, '').trim()
   const data = JSON.parse(clean)
@@ -149,7 +168,7 @@ export default async function handler(req, res) {
     try {
       const result = await run()
       attempts.push({ provider, keyIndex, ok: true })
-      return res.status(200).json({ result, provider, keyIndex, attempts })
+      return res.status(200).json({ result: normalizeResult(result), provider, keyIndex, attempts })
     } catch (e) {
       attempts.push({ provider, keyIndex, ok: false, status: e.status || null,
                       error: e.message, retryAfterSec: e.retryAfterSec || null })

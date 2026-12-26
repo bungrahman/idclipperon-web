@@ -1,6 +1,7 @@
 // Riwayat klip di IndexedDB browser pengguna (blob + metadata), bukan server.
 // DB dibagi dengan cache transkrip (transcriptCache.js), versi 2.
 import { openDb, CLIPS_STORE } from './transcriptCache.js'
+import { normalizeHashtags } from './hashtags.js'
 
 const STORE = CLIPS_STORE
 
@@ -9,7 +10,7 @@ export async function saveClipToHistory(clip) {
   const entry = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     name: clip.file_path, title: clip.title || clip.file_path,
-    description: clip.description || '', hashtags: clip.hashtags || [],
+    description: clip.description || '', hashtags: normalizeHashtags(clip.hashtags),
     transcript: clip.transcript || '', segments: clip.segments || [],
     start_time: clip.start_time, end_time: clip.end_time,
     created: Date.now(), blob: clip.blob,

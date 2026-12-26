@@ -1,6 +1,7 @@
 import { Copy, Download, Check, Hash, FileText, RefreshCw, Captions, Zap, ChevronDown, ChevronRight } from 'lucide-react'
 import { apiFetch, getKeys, getGroqModel } from '../api'
 import { useState, useEffect } from 'react'
+import { normalizeHashtags, formatHashtags } from '../hashtags'
 import { motion } from 'framer-motion'
 
 export default function ResultSection({ clips, videoData }) {
@@ -37,7 +38,7 @@ export default function ResultSection({ clips, videoData }) {
 function ClipCard({ clip, index }) {
     const [title, setTitle] = useState(clip.title)
     const [description, setDescription] = useState(clip.description)
-    const [hashtags, setHashtags] = useState(clip.hashtags || [])
+    const [hashtags, setHashtags] = useState(() => normalizeHashtags(clip.hashtags))
     const [copied, setCopied] = useState(false)
     const [copiedTrans, setCopiedTrans] = useState(false)
     const [copiedTags, setCopiedTags] = useState(false)
@@ -88,7 +89,7 @@ function ClipCard({ clip, index }) {
                 const data = (await resp.json()).result
                 setTitle(data.title)
                 setDescription(data.description)
-                setHashtags((data.hashtags || []).map((t) => t.lstrip ? t : String(t).replace(/^#/, '')))
+                setHashtags(normalizeHashtags(data.hashtags))
             } else {
                 alert("Failed to regenerate metadata using AI")
             }
@@ -101,7 +102,7 @@ function ClipCard({ clip, index }) {
     }
 
     const copyMetadata = () => {
-        const tags = hashtags.length > 0 ? `\n\n${hashtags.map(t => `#${t}`).join(' ')}` : ''
+        const tags = hashtags.length > 0 ? `\n\n${formatHashtags(hashtags)}` : ''
         const text = `${title}\n\n${description}${tags}`
         navigator.clipboard.writeText(text)
         setCopied(true)
@@ -115,7 +116,7 @@ function ClipCard({ clip, index }) {
     }
 
     const copyHashtags = () => {
-        const tags = hashtags.map(t => `#${t}`).join(' ')
+        const tags = formatHashtags(hashtags)
         navigator.clipboard.writeText(tags)
         setCopiedTags(true)
         setTimeout(() => setCopiedTags(false), 2000)
