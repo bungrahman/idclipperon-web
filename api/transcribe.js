@@ -31,6 +31,7 @@ function classify(status, bodyText) {
     return daily ? 'daily_quota' : 'rate_limited'
   }
   if (status === 401 || status === 403) return 'invalid_key'
+  if (/api key not valid|api_key_invalid|invalid api key/.test(t)) return 'invalid_key'
   return 'provider_error'
 }
 
@@ -43,7 +44,7 @@ function fail(res, providerLabel, status, bodyText, resp) {
     invalid_key: `${providerLabel} API Key ditolak. Cek di Settings.`,
     provider_error: `${providerLabel} error ${status}.`,
   }
-  return res.status(status === 429 ? 429 : status === 401 || status === 403 ? 401 : 502)
+  return res.status(status === 429 ? 429 : code === 'invalid_key' ? 401 : 502)
     .json({ error: messages[code], code, retryAfterSec })
 }
 
