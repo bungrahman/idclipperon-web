@@ -1,3 +1,8 @@
+export async function ensureCaptionFont(style = {}) {
+  const font = style.font || 'Arial'
+  try { await document.fonts.load(`700 32px "${font}"`) } catch {}
+}
+
 export function drawCaptionText(ctx, canvas, text, style = {}) {
   const scale = canvas.height / 720
   const fontSize = Math.max(18, (style.size || 24) * 1.6 * scale)

@@ -1,6 +1,6 @@
 // Bakar caption DI BROWSER pengguna: WebCodecs (hardware) + Canvas 2D + Mediabunny muxer.
 // Server tidak ikut encode sama sekali di jalur ini.
-import { drawCaptionText } from './captionDraw'
+import { drawCaptionText, ensureCaptionFont } from './captionDraw'
 import { Input, Output, Conversion, ALL_FORMATS, BlobSource, BufferTarget, Mp4OutputFormat, Quality, canEncodeAudio } from 'mediabunny'
 
 let _aacReady = null
@@ -47,6 +47,7 @@ export async function burnCaptionsInBrowser(args) {
 
 async function burnAttempt({ blob, segments, style = {}, onProgress }, hw) {
   await ensureAac()
+  await ensureCaptionFont(style)
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS })
   const videoTrack = await input.getPrimaryVideoTrack()
   if (!videoTrack) throw new Error('File tidak punya trek video.')

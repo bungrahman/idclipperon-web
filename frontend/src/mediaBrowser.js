@@ -1,7 +1,7 @@
 // Semua kerja media di browser pengguna (WebCodecs + Mediabunny). Server tidak encode.
 import { Input, Output, Conversion, ALL_FORMATS, BlobSource, BufferTarget,
          Mp4OutputFormat, OggOutputFormat, Quality, canEncodeAudio } from 'mediabunny'
-import { drawCaptionText } from './captionDraw'
+import { drawCaptionText, ensureCaptionFont } from './captionDraw'
 
 let _aacReady = null
 async function ensureAac() {
@@ -89,6 +89,7 @@ async function cutClipAttempt({ file, start, end, segments = [], style = {},
                                          burnCaptions = false, aspectRatio = '16:9',
                                          useBorder = false, watermarkText = '', watermarkPos = 'top_right', onProgress }, hw) {
   await ensureAac()
+  if (burnCaptions) await ensureCaptionFont(style)
   const info = await getMediaInfo(file)
   const { width, height } = targetSize(info.width, info.height, aspectRatio)
   const needsCanvas = burnCaptions || !!watermarkText
