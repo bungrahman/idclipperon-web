@@ -1,15 +1,8 @@
 // Riwayat klip di IndexedDB browser pengguna (blob + metadata), bukan server.
-const DB_NAME = 'idclipperon'
-const STORE = 'clips'
+// DB dibagi dengan cache transkrip (transcriptCache.js), versi 2.
+import { openDb, CLIPS_STORE } from './transcriptCache.js'
 
-function openDb() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1)
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' })
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-}
+const STORE = CLIPS_STORE
 
 export async function saveClipToHistory(clip) {
   const db = await openDb()

@@ -1,7 +1,9 @@
-import { useState } from 'react'
-import { apiFetch, getKeys, getGroqModel } from '../api'
+import { useRef, useState } from 'react'
+import { apiFetch, getKeys, getGroqModel, getRotation } from '../api'
 import { saveClipToHistory } from '../historyStore'
-import { Video, Wand2, Settings2, Upload, FileVideo, Music, Image as ImageIcon, Type, Palette, Link2, Download } from 'lucide-react'
+import { videoFingerprint, getCachedChunk, putCachedChunk } from '../transcriptCache'
+import { transcribeChunks, createControl, PROVIDER_LABEL } from '../transcribeFlow'
+import { Video, Wand2, Settings2, Upload, FileVideo, Music, Image as ImageIcon, Type, Palette, Link2, Download, Hourglass, XCircle, PlayCircle, CheckCircle2, Database } from 'lucide-react'
 
 export default function InputSection({ setClips, setLoading, setVideoData, extraCards, onNeedKey }) {
     const [file, setFile] = useState(null)
@@ -58,20 +60,27 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
     const [captionColor, setCaptionColor] = useState('#ffffff')
     const [captionOutline, setCaptionOutline] = useState('#000000')
     const [captionPosition, setCaptionPosition] = useState('bottom')
+    const [job, setJob] = useState(null) // panel status proses: transkrip/tunggu/parsial/selesai
+    const [running, setRunning] = useState(false)
+    const controlRef = useRef(null)
 
     const handleSubmit = async (e) => {
         e.preventDefault()
         if (!file) return
         const keys = getKeys()
-        if ((mode === 'viral' || burnCaptions) && !keys.groq_api_key) {
+        const rotation = getRotation()
+        const hasTranscribeKey = Boolean(keys.groq.length || keys.gemini.length)
+        const hasAnalysisKey = Boolean(keys.groq.length || keys.gemini.length || keys.deepseek.length)
+        const keyPayload = { groq_api_keys: keys.groq, google_api_keys: keys.gemini, deepseek_api_keys: keys.deepseek }
+        if (((mode === 'viral' || burnCaptions) && !hasTranscribeKey) || (mode === 'viral' && !hasAnalysisKey)) {
             if (onNeedKey) onNeedKey()
-            else alert('Butuh Groq API Key buat transkripsi/caption. Isi dulu di menu Settings (gratis), atau matikan caption dan pakai Mode Manual.')
+            else alert('Butuh API Key AI buat transkripsi/analisis. Isi Groq atau Gemini dulu di menu Settings (gratis), atau matikan caption dan pakai Mode Manual.')
             return
         }
         const style = { enabled: burnCaptions, font: captionFont, size: Number(captionSize),
                         color: captionColor, outline: captionOutline, position: captionPosition }
         localStorage.setItem('idclipperon_caption_style', JSON.stringify(style))
-        setClips([]); setVideoData(null)
+        setClips([]); setVideoData(null); setJob(null); setRunning(true)
         try {
             const media = await import('../mediaBrowser')
             setLoading('Membaca video...')
@@ -79,24 +88,71 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
             if (info.duration > 60 * 60) throw new Error('Video lebih dari 60 menit. Potong dulu jadi lebih pendek.')
             setVideoData({ title: file.name, duration: info.duration })
 
-            let fullText = '', allSegments = []
-            if (keys.groq_api_key && (mode === 'viral' || burnCaptions)) {
+            let fullText = '', allSegments = [], transcribedUntil = info.duration, partialTranscript = false
+            if (hasTranscribeKey && (mode === 'viral' || burnCaptions)) {
                 setLoading('Mengekstrak audio di browser...')
                 const chunks = await media.extractAudioChunks(file, info.duration,
                     (pct) => setLoading(`Mengekstrak audio... ${pct}%`))
-                for (let i = 0; i < chunks.length; i++) {
-                    setLoading(`Transkripsi chunk ${i + 1}/${chunks.length} (Groq Whisper)...`)
+                const fingerprint = await videoFingerprint(file, info.duration)
+                const control = createControl()
+                controlRef.current = control
+                const fmtWait = (sec) => sec >= 60 ? `${Math.floor(sec / 60)} mnt ${sec % 60} dtk` : `${sec} dtk`
+                const onStatus = (ev) => {
+                    if (ev.type === 'chunk-start') {
+                        setLoading(`Transkripsi chunk ${ev.index + 1}/${ev.total} (${PROVIDER_LABEL[ev.provider]}${ev.provider === 'groq' ? ' Whisper' : ', timestamp perkiraan'})...`)
+                        setJob({ kind: 'running', doneChunks: ev.doneChunks, total: ev.total,
+                                 text: `Chunk ${ev.index + 1} dari ${ev.total} ditranskrip via ${ev.label}${ev.provider === 'gemini' ? ' (timestamp perkiraan)' : ''}. ${ev.doneChunks} chunk sudah aman tersimpan di cache.` })
+                    } else if (ev.type === 'cache-hit') {
+                        setJob({ kind: 'running', doneChunks: ev.doneChunks, total: ev.total,
+                                 text: `Chunk ${ev.index + 1} dari cache, tidak ditranskrip ulang. ${ev.doneChunks}/${ev.total} chunk aman.` })
+                    } else if (ev.type === 'chunk-done') {
+                        setJob({ kind: 'running', doneChunks: ev.doneChunks, total: ev.total,
+                                 text: `${ev.doneChunks}/${ev.total} chunk selesai dan tersimpan di cache (terakhir via ${ev.label}).` })
+                    } else if (ev.type === 'provider-switch') {
+                        setJob({ kind: 'running', doneChunks: ev.doneChunks, total: ev.total,
+                                 text: `${ev.fromLabel} kena ${ev.reason}, chunk ${ev.index + 1} otomatis dicoba via ${ev.toLabel}. ${ev.doneChunks}/${ev.total} chunk aman di cache.` })
+                    } else if (ev.type === 'waiting') {
+                        setLoading('Menunggu kuota pulih...')
+                        setJob({ kind: 'waiting', doneChunks: ev.doneChunks, total: ev.total, secondsLeft: ev.seconds,
+                                 text: `Rate limit (${ev.message}). ${ev.doneChunks}/${ev.total} chunk sudah aman di cache dan tidak akan diulang. Coba lagi otomatis dalam ${fmtWait(ev.seconds)}.` })
+                    } else if (ev.type === 'waiting-tick') {
+                        setJob((j) => j && j.kind === 'waiting'
+                            ? { ...j, secondsLeft: ev.secondsLeft,
+                                text: j.text.replace(/dalam [^.]+\./, `dalam ${fmtWait(ev.secondsLeft)}.` ) }
+                            : j)
+                    } else if (ev.type === 'daily-quota' || ev.type === 'wait-exhausted') {
+                        setLoading(false)
+                        setJob({ kind: 'choice', doneChunks: ev.doneChunks, total: ev.total,
+                                 text: `${ev.type === 'daily-quota' ? 'Kuota harian habis' : 'Rate limit tidak pulih setelah menunggu lama'} (${ev.message}). ${ev.doneChunks}/${ev.total} chunk aman di cache. Kamu bisa analisis bagian yang sudah ditranskrip sekarang, sisanya lanjut kapan saja tanpa mengulang.` })
+                    }
+                }
+                const requestChunk = async (provider, key, chunk) => {
                     const resp = await apiFetch('/api/transcribe', {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ audioBase64: await media.blobToBase64(chunks[i].blob),
-                                               groq_api_key: keys.groq_api_key }),
+                        body: JSON.stringify({ provider, audioBase64: await media.blobToBase64(chunk.blob),
+                                               chunkSec: chunk.end - chunk.start,
+                                               groq_api_key: provider === 'groq' ? key : '',
+                                               google_api_key: provider === 'gemini' ? key : '' }),
                     })
-                    const data = await resp.json()
-                    if (!resp.ok) throw new Error(data.error || 'Transkripsi gagal')
-                    fullText += (fullText ? ' ' : '') + data.text
-                    allSegments.push(...data.segments.map((seg) => ({
-                        start: seg.start + chunks[i].start, end: seg.end + chunks[i].start, text: seg.text })))
+                    const data = await resp.json().catch(() => ({}))
+                    if (!resp.ok) {
+                        const e = new Error(data.error || 'Transkripsi gagal')
+                        e.status = resp.status; e.code = data.code; e.retryAfterSec = data.retryAfterSec
+                        throw e
+                    }
+                    return data
                 }
+                const tr = await transcribeChunks({
+                    chunks, fingerprint, keys, rotation, control, onStatus, requestChunk,
+                    cache: { get: getCachedChunk, put: putCachedChunk },
+                })
+                fullText = tr.text; allSegments = tr.segments
+                transcribedUntil = tr.transcribedUntil; partialTranscript = tr.partial
+                const provNote = tr.providersUsed.map((p) => PROVIDER_LABEL[p]).join(' + ')
+                setJob({ kind: 'running', doneChunks: tr.doneChunks, total: tr.totalChunks,
+                         text: tr.partial
+                             ? `Analisis dari transkrip parsial ${tr.doneChunks}/${tr.totalChunks} chunk (sampai menit ${Math.floor(tr.transcribedUntil / 60)}), via ${provNote}. Sisa chunk tetap bisa dilanjutkan nanti dari cache.`
+                             : `Transkrip selesai ${tr.doneChunks}/${tr.totalChunks} chunk via ${provNote}${tr.approxChunks ? ` (${tr.approxChunks} chunk timestamp perkiraan dari Gemini)` : ''}.` })
             }
 
             let plan = []
@@ -105,11 +161,17 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
                 const resp = await apiFetch('/api/analyze', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ mode: 'viral', transcript: fullText,
-                                           duration: info.duration, groq_model: getGroqModel(), ...keys }),
+                                           duration: transcribedUntil, groq_model: getGroqModel(), rotation, ...keyPayload }),
                 })
                 const data = await resp.json()
                 if (!resp.ok) throw new Error(data.error || 'Analisis gagal')
-                plan = Array.isArray(data.result) ? data.result : []
+                if (data.provider) {
+                    const skipped = (data.attempts || []).filter((a) => !a.ok).map((a) => `${PROVIDER_LABEL[a.provider]} Key ${(a.keyIndex || 0) + 1}`)
+                    setJob((j) => ({ ...(j || {}), kind: 'running',
+                        text: `Analisis momen oleh ${PROVIDER_LABEL[data.provider]} Key ${(data.keyIndex || 0) + 1}${skipped.length ? ` (rotasi, ${skipped.join(', ')} gagal/kena limit)` : ''}.${partialTranscript ? ' Dari transkrip parsial, klip hanya dari bagian yang sudah ditranskrip.' : ''}` }))
+                }
+                plan = (Array.isArray(data.result) ? data.result : [])
+                    .filter((c) => Number(c.start_time) < transcribedUntil)
                 if (!plan.length) throw new Error('AI tidak menemukan klip. Coba Mode Manual.')
             } else {
                 const n = Math.max(1, Math.min(Number(manualCount) || 1, 20))
@@ -119,11 +181,11 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
                     const segText = allSegments.filter((sg) => sg.start < end && sg.end > start)
                                                .map((sg) => sg.text).join(' ').trim()
                     let meta = { title: `Bagian ${i + 1}`, description: 'Potongan manual', hashtags: [] }
-                    if (segText && (keys.groq_api_key || keys.google_api_key)) {
+                    if (segText && hasAnalysisKey) {
                         try {
                             const resp = await apiFetch('/api/analyze', {
                                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ mode: 'metadata', transcript: segText, groq_model: getGroqModel(), ...keys }),
+                                body: JSON.stringify({ mode: 'metadata', transcript: segText, groq_model: getGroqModel(), rotation, ...keyPayload }),
                             })
                             const data = await resp.json()
                             if (resp.ok && data.result?.title) meta = data.result
@@ -137,7 +199,7 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
             for (let i = 0; i < plan.length; i++) {
                 const clip = plan[i]
                 const start = Math.max(0, Number(clip.start_time) || 0)
-                const end = Math.min(info.duration, Number(clip.end_time) || info.duration)
+                const end = Math.min(info.duration, transcribedUntil, Number(clip.end_time) || info.duration)
                 if (end <= start) continue
                 const relSegments = allSegments
                     .filter((sg) => sg.start < end && sg.end > start)
@@ -161,11 +223,18 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
             localStorage.setItem('idclipperon_videos_processed', String(Number(localStorage.getItem('idclipperon_videos_processed') || 0) + 1))
             setClips(generated)
             setLoading(false)
+            setJob((j) => ({ ...(j || {}), kind: 'done',
+                text: `${generated.length} klip jadi.${j?.text ? ` ${j.text}` : ''}` }))
         } catch (err) {
             console.error(err)
-            alert(err.message || 'Gagal memproses video.')
             setLoading(false)
-        }
+            if (err.cancelled) {
+                setJob({ kind: 'cancelled', text: err.message })
+            } else {
+                setJob({ kind: 'error', text: err.message || 'Gagal memproses video.' })
+                alert(err.message || 'Gagal memproses video.')
+            }
+        } finally { setRunning(false); controlRef.current = null }
     }
 
     return (
@@ -360,7 +429,7 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
                         />
                         <label htmlFor="burnCaptions" className="cursor-pointer flex-1">
                             <span className="text-slate-900 font-medium block">Auto Captions (Burn-in)</span>
-                            <p className="text-xs text-slate-400">Caption dibakar di browser kamu (WebCodecs), server tidak ikut encode. Butuh transkripsi Groq.</p>
+                            <p className="text-xs text-slate-400">Caption dibakar di browser kamu (WebCodecs), server tidak ikut encode. Butuh transkripsi Groq atau Gemini.</p>
                         </label>
                     </div>
 
@@ -467,13 +536,53 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
             </div>
 
             </div>
+            {/* Panel status proses: cache chunk, hitung mundur rate limit, parsial/batal */}
+            {job && (
+                <div className={`rounded-[20px] border p-4 ${job.kind === 'waiting' || job.kind === 'choice' ? 'bg-[#FFF6DC] border-[#F3E2A7]' : job.kind === 'error' || job.kind === 'cancelled' ? 'bg-red-50 border-red-200' : job.kind === 'done' ? 'bg-[#E7F5EE] border-emerald-200' : 'bg-[#F2F5FE] border-blue-100'}`}>
+                    <div className="flex items-start gap-3">
+                        {job.kind === 'waiting' || job.kind === 'choice'
+                            ? <Hourglass className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                            : job.kind === 'done'
+                                ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                                : <Database className="w-5 h-5 text-[#5F7FE8] shrink-0 mt-0.5" />}
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm text-slate-700 leading-relaxed">{job.text}</p>
+                            {typeof job.doneChunks === 'number' && job.total > 0 && (
+                                <div className="h-2 bg-white/80 border border-slate-200/60 rounded-full mt-2.5 overflow-hidden">
+                                    <div className="h-full bg-[#7E9BF3] transition-all" style={{ width: `${Math.round(job.doneChunks / job.total * 100)}%` }} />
+                                </div>
+                            )}
+                            {running && (job.kind === 'waiting' || job.kind === 'choice') && (
+                                <div className="flex flex-col sm:flex-row gap-2 mt-3">
+                                    {job.doneChunks > 0 && (
+                                        <button type="button" onClick={() => controlRef.current?.requestPartial()}
+                                            className="flex items-center justify-center gap-2 bg-slate-950 hover:bg-slate-800 text-white text-xs font-bold rounded-full px-4 py-2.5">
+                                            <PlayCircle className="w-4 h-4" /> Analisis bagian yang sudah ditranskrip
+                                        </button>
+                                    )}
+                                    <button type="button" onClick={() => controlRef.current?.cancel()}
+                                        className="flex items-center justify-center gap-2 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold rounded-full px-4 py-2.5">
+                                        <XCircle className="w-4 h-4" /> Batalkan (cache tetap tersimpan)
+                                    </button>
+                                </div>
+                            )}
+                            {running && job.kind === 'running' && (
+                                <button type="button" onClick={() => controlRef.current?.cancel()}
+                                    className="mt-3 flex items-center gap-2 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold rounded-full px-4 py-2.5">
+                                    <XCircle className="w-4 h-4" /> Batalkan
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
             {/* Submit Button */}
             <button
                 type="submit"
-                disabled={!file}
+                disabled={!file || running}
                 className="w-full bg-slate-950 hover:bg-slate-800 text-white font-bold py-3.5 rounded-full shadow-lg shadow-slate-900/20 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
-                Generate Clips
+                {running ? 'Memproses...' : 'Generate Clips'}
             </button>
         </form>
     )

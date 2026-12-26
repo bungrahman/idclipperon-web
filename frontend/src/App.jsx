@@ -43,8 +43,8 @@ function App() {
         ? { ok: false, text: 'Server download YouTube tidak terjangkau. Upload File tetap bisa dipakai.' }
         : { ok: null, text: 'Memeriksa server download YouTube...' },
     hasGroq
-      ? { ok: true, text: 'Groq API key sudah terisi, Auto Viral siap jalan.' }
-      : { ok: false, text: 'Groq API key belum diisi. Auto Viral dan caption butuh key gratis dari console.groq.com.' },
+      ? { ok: true, text: 'API key AI sudah terisi, Auto Viral siap jalan.' }
+      : { ok: false, text: 'API key AI belum diisi. Auto Viral dan caption butuh key gratis Groq (console.groq.com) atau Gemini (aistudio.google.com).' },
     { ok: true, text: health?.license_required ? 'Lisensi aktif.' : 'Mode beta publik, semua fitur klip terbuka.' },
     { ok: historyItems.length > 0, text: historyItems.length ? `${historyItems.length} klip tersimpan di riwayat browser ini.` : 'Belum ada klip. Bikin klip pertamamu dari tab Dari YouTube.' },
   ]
@@ -82,7 +82,8 @@ function App() {
   }, [])
   const totalClipSec = Math.round(historyItems.reduce((a, i) => a + Math.max(0, (i.end_time || 0) - (i.start_time || 0)), 0))
   const videosProcessed = Number(localStorage.getItem('idclipperon_videos_processed') || 0)
-  const hasGroq = Boolean(getKeys().groq_api_key)
+  const _keys = getKeys()
+  const hasGroq = Boolean(_keys.groq.length || _keys.gemini.length || _keys.deepseek.length)
 
   const submitToken = async (e) => {
     e.preventDefault()
@@ -171,7 +172,7 @@ function App() {
       <h3 className="text-sm font-bold text-slate-900 mb-1.5">Status layanan</h3>
       {statusRow('API aplikasi', health?.status === 'ok', 'Online', 'Memeriksa')}
       {statusRow('Server download YouTube', dlOnline === true, 'Online', dlOnline === null ? 'Memeriksa' : 'Tidak terjangkau')}
-      {statusRow('Groq API key', hasGroq, 'Terisi', 'Belum diisi')}
+      {statusRow('API key AI', hasGroq, 'Terisi', 'Belum diisi')}
       {statusRow('Lisensi', isLicensed, health?.license_required ? 'Aktif' : 'Beta publik', 'Belum aktif')}
       {!hasGroq && (
         <button type="button" onClick={() => setActiveView('settings')} className="mt-3 w-full text-xs font-semibold bg-slate-950 text-white rounded-full py-2 hover:bg-slate-800 transition-colors">
@@ -201,7 +202,7 @@ function App() {
       <div className="bg-white border border-slate-200/80 rounded-[22px] p-4">
         <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Pintasan</p>
         {[
-          { icon: KeyRound, label: 'Settings API key', sub: hasGroq ? 'Groq terisi' : 'Belum diisi', fn: () => setActiveView('settings') },
+          { icon: KeyRound, label: 'Settings API key', sub: hasGroq ? 'Key terisi' : 'Belum diisi', fn: () => setActiveView('settings') },
           { icon: HistoryIcon, label: 'Riwayat klip', sub: `${historyItems.length} klip tersimpan lokal`, fn: () => setActiveView('history') },
           { icon: BookOpen, label: 'Panduan cara pakai', sub: 'Langkah lengkap bikin klip', fn: () => setShowGuide(true) },
         ].map(({ icon: Icon, label, sub, fn }) => (
@@ -287,7 +288,7 @@ function App() {
                       <div>
                         {statusRow('API aplikasi', health?.status === 'ok', 'Online', 'Memeriksa')}
                         {statusRow('Server download YouTube', dlOnline === true, 'Online', dlOnline === null ? 'Memeriksa' : 'Tidak terjangkau')}
-                        {statusRow('Groq API key', hasGroq, 'Terisi', 'Belum diisi')}
+                        {statusRow('API key AI', hasGroq, 'Terisi', 'Belum diisi')}
                         {statusRow('Lisensi', isLicensed, health?.license_required ? 'Aktif' : 'Beta publik', 'Belum aktif')}
                         <button type="button" onClick={refreshStatus} className="mt-3 w-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full py-2">Cek ulang status</button>
                       </div>
@@ -389,7 +390,7 @@ function App() {
             </div>
             <ol className="mt-4 space-y-3.5 text-sm leading-relaxed text-slate-600 list-none">
               {[
-                ['Isi API key Groq (sekali saja, gratis)', 'Buka console.groq.com, buat API key, lalu tempel di menu Settings dan klik Simpan di Browser. Key hanya tersimpan di browser ini. Di Settings kamu juga bisa memilih model analisis gratis, default openai/gpt-oss-120b.'],
+                ['Isi API key AI (sekali saja, gratis)', 'Buka console.groq.com, buat API key, lalu tempel di menu Settings dan klik Simpan di Browser. Key hanya tersimpan di browser ini. Kamu bisa menambah banyak key per provider (tombol Tambah key) untuk rotasi otomatis saat satu key kena rate limit; paling efektif bila key dari akun berbeda, karena key dari akun Groq yang sama kemungkinan berbagi kuota organisasi yang sama. Di Settings kamu juga bisa memilih model analisis gratis, default openai/gpt-oss-120b.'],
                 ['Ambil video', 'Di tab Dari YouTube, tempel URL video lalu klik Ambil Video dan tunggu unduhan selesai. Atau pakai tab Upload File untuk video dari perangkatmu. Video tidak disimpan di server.'],
                 ['Pilih mode klip', 'Auto Viral: AI memilih momen terbaik 30 detik sampai 3 menit. Manual Split: video dipotong rata sebanyak jumlah yang kamu tentukan, bisa tanpa API key bila caption dimatikan.'],
                 ['Atur format dan caption', 'Pilih rasio 16:9 atau 9:16 untuk Shorts/Reels/TikTok, nyalakan Auto Captions bila mau teks terbakar di video, atur font, ukuran, warna, posisi, dan watermark bila perlu.'],
