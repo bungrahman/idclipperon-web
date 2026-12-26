@@ -18,9 +18,9 @@ export default function HistorySection() {
 
   if (loading) return <p className="text-slate-400 text-sm">Memuat riwayat...</p>
   if (!items.length) return (
-    <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-8 text-center">
+    <div className="bg-white border border-slate-200/70 rounded-[24px] p-8 text-center">
       <History className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-      <p className="text-slate-300 font-medium">Belum ada klip</p>
+      <p className="text-slate-600 font-medium">Belum ada klip</p>
       <p className="text-slate-500 text-sm mt-1">Klip hasil proses tersimpan di browser ini (maks 30 terakhir).</p>
     </div>
   )
@@ -29,16 +29,16 @@ export default function HistorySection() {
       <p className="text-xs text-slate-500">Riwayat tersimpan lokal di browser ini, bukan di server. Hapus data browser = riwayat hilang.</p>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {items.map((item) => (
-          <div key={item.id} className="bg-slate-900/50 border border-slate-800 rounded-2xl overflow-hidden">
-            <video src={URL.createObjectURL(item.blob)} controls className="w-full aspect-video bg-slate-950 object-cover" />
+          <div key={item.id} className="bg-white border border-slate-200/70 rounded-[24px] overflow-hidden">
+            <video src={URL.createObjectURL(item.blob)} controls className="w-full aspect-video bg-[#EDF1FA] object-cover" />
             <div className="p-4 space-y-2">
-              <h3 className="font-bold text-white line-clamp-2">{item.title}</h3>
+              <h3 className="font-bold text-slate-900 line-clamp-2">{item.title}</h3>
               <p className="text-xs text-slate-500">{new Date(item.created).toLocaleString('id-ID')} · {Math.round(item.end_time - item.start_time)} detik · {(item.blob.size / 1048576).toFixed(1)} MB</p>
               <div className="flex gap-2 pt-1">
-                <button onClick={() => download(item)} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 rounded-xl text-sm font-medium text-white">
+                <button onClick={() => download(item)} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-[#5F7FE8] hover:bg-[#4E6FE0] rounded-xl text-sm font-medium text-white">
                   <Download className="w-4 h-4" /> Download
                 </button>
-                <button onClick={() => deleteHistory(item.id).then(refresh)} className="px-4 py-2.5 bg-slate-800 hover:bg-red-500/20 text-slate-300 hover:text-red-400 rounded-xl">
+                <button onClick={() => deleteHistory(item.id).then(refresh)} className="px-4 py-2.5 bg-slate-100 hover:bg-red-500/20 text-slate-600 hover:text-red-500 rounded-xl">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>

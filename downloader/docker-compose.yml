@@ -1,0 +1,26 @@
+services:
+  downloader:
+    build: .
+    container_name: idclipperon-downloader
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "8787"
+      APP_ORIGIN: "${APP_ORIGIN:-https://idclipperon-web.vercel.app}"
+      POT_PROVIDER_URL: "http://pot-provider:4416"
+      MAX_CONCURRENT: "3"
+    ports:
+      - "127.0.0.1:8787:8787"
+    mem_limit: 256m
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    depends_on:
+      - pot-provider
+  pot-provider:
+    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    container_name: idclipperon-pot-provider
+    init: true
+    restart: unless-stopped
+    mem_limit: 256m
+    # port 4416 TIDAK dipublish ke host, hanya jaringan internal compose
