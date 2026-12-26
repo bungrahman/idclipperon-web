@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apiFetch, getKeys } from '../api'
+import { apiFetch, getKeys, getGroqModel } from '../api'
 import { saveClipToHistory } from '../historyStore'
 import { Video, Wand2, Settings2, Upload, FileVideo, Music, Image as ImageIcon, Type, Palette, Link2, Download } from 'lucide-react'
 
@@ -104,7 +104,7 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
                 const resp = await apiFetch('/api/analyze', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ mode: 'viral', transcript: fullText,
-                                           duration: info.duration, ...keys }),
+                                           duration: info.duration, groq_model: getGroqModel(), ...keys }),
                 })
                 const data = await resp.json()
                 if (!resp.ok) throw new Error(data.error || 'Analisis gagal')
@@ -122,7 +122,7 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
                         try {
                             const resp = await apiFetch('/api/analyze', {
                                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ mode: 'metadata', transcript: segText, ...keys }),
+                                body: JSON.stringify({ mode: 'metadata', transcript: segText, groq_model: getGroqModel(), ...keys }),
                             })
                             const data = await resp.json()
                             if (resp.ok && data.result?.title) meta = data.result

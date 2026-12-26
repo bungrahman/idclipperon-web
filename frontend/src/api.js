@@ -15,6 +15,17 @@ export function getKeys() {
 }
 export const setKeys = (keys) => localStorage.setItem(KEYS_KEY, JSON.stringify(keys))
 
+const MODEL_KEY = 'idclipperon_groq_model'
+export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b'
+export const FALLBACK_MODELS = [
+  { id: 'openai/gpt-oss-120b', free: true },
+  { id: 'openai/gpt-oss-20b', free: true },
+]
+export const getGroqModel = () => localStorage.getItem(MODEL_KEY) || DEFAULT_GROQ_MODEL
+export const setGroqModel = (m) => m
+  ? localStorage.setItem(MODEL_KEY, m)
+  : localStorage.removeItem(MODEL_KEY)
+
 export const authHeaders = () => {
   const t = getToken()
   return t ? { 'X-App-Token': t } : {}
