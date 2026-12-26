@@ -3,7 +3,7 @@ import { apiFetch, getKeys, getGroqModel } from '../api'
 import { saveClipToHistory } from '../historyStore'
 import { Video, Wand2, Settings2, Upload, FileVideo, Music, Image as ImageIcon, Type, Palette, Link2, Download } from 'lucide-react'
 
-export default function InputSection({ setClips, setLoading, setVideoData, extraCards }) {
+export default function InputSection({ setClips, setLoading, setVideoData, extraCards, onNeedKey }) {
     const [file, setFile] = useState(null)
     const [sourceTab, setSourceTab] = useState('youtube') // 'youtube' | 'upload'
     const [ytUrl, setYtUrl] = useState('')
@@ -64,7 +64,8 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
         if (!file) return
         const keys = getKeys()
         if ((mode === 'viral' || burnCaptions) && !keys.groq_api_key) {
-            alert('Butuh Groq API Key buat transkripsi/caption. Isi dulu di menu Settings (gratis), atau matikan caption dan pakai Mode Manual.')
+            if (onNeedKey) onNeedKey()
+            else alert('Butuh Groq API Key buat transkripsi/caption. Isi dulu di menu Settings (gratis), atau matikan caption dan pakai Mode Manual.')
             return
         }
         const style = { enabled: burnCaptions, font: captionFont, size: Number(captionSize),
@@ -144,7 +145,7 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
                 setLoading(`Memotong klip ${i + 1}/${plan.length} di browser...`)
                 const blob = await media.cutClipInBrowser({
                     file, start, end, segments: relSegments, style,
-                    burnCaptions, aspectRatio, useBorder, watermarkText,
+                    burnCaptions, aspectRatio, useBorder, watermarkText, watermarkPos,
                     onProgress: (pct) => setLoading(`Klip ${i + 1}/${plan.length}: ${pct}%`),
                 })
                 const name = `clip_${Math.round(start)}-${Math.round(end)}.mp4`
@@ -196,7 +197,7 @@ export default function InputSection({ setClips, setLoading, setVideoData, extra
                         <div className="flex flex-col sm:flex-row gap-2">
                             <div className="relative flex-1">
                                 <Link2 className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                                <input type="url" value={ytUrl} onChange={(e) => setYtUrl(e.target.value)}
+                                <input id="yt-url" type="url" value={ytUrl} onChange={(e) => setYtUrl(e.target.value)}
                                     placeholder="https://www.youtube.com/watch?v=..."
                                     className="w-full bg-white/90 border border-white rounded-full pl-9 pr-4 py-3 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#7E9BF3]/60" />
                             </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Trash2, History } from 'lucide-react'
 import { listHistory, deleteHistory } from '../historyStore'
 
-export default function HistorySection() {
+export default function HistorySection({ query = '' }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const refresh = () => listHistory().then(setItems).catch(() => setItems([])).finally(() => setLoading(false))
@@ -17,6 +17,14 @@ export default function HistorySection() {
   }
 
   if (loading) return <p className="text-slate-400 text-sm">Memuat riwayat...</p>
+  const shown = query.trim() ? items.filter((i) => (i.title || '').toLowerCase().includes(query.trim().toLowerCase())) : items
+  if (items.length && !shown.length) return (
+    <div className="bg-[#F7F9FD] border border-slate-200/70 rounded-[20px] p-8 text-center">
+      <History className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+      <p className="text-slate-600 font-medium">Tidak ada klip yang cocok dengan "{query}"</p>
+      <p className="text-slate-500 text-sm mt-1">Hapus kata pencarian di header untuk melihat semua riwayat.</p>
+    </div>
+  )
   if (!items.length) return (
     <div className="bg-[#F7F9FD] border border-slate-200/70 rounded-[20px] p-8 text-center">
       <History className="w-10 h-10 text-slate-600 mx-auto mb-3" />
@@ -28,7 +36,7 @@ export default function HistorySection() {
     <div className="space-y-4">
       <p className="text-xs text-slate-500">Riwayat tersimpan lokal di browser ini, bukan di server. Hapus data browser = riwayat hilang.</p>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {items.map((item) => (
+        {shown.map((item) => (
           <div key={item.id} className="bg-[#F7F9FD] border border-slate-200/70 rounded-[20px] overflow-hidden">
             <video src={URL.createObjectURL(item.blob)} controls className="w-full aspect-video bg-[#EDF1FA] object-cover" />
             <div className="p-4 space-y-2">
@@ -38,7 +46,7 @@ export default function HistorySection() {
                 <button onClick={() => download(item)} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-[#5F7FE8] hover:bg-[#4E6FE0] rounded-xl text-sm font-medium text-white">
                   <Download className="w-4 h-4" /> Download
                 </button>
-                <button onClick={() => deleteHistory(item.id).then(refresh)} className="px-4 py-2.5 bg-slate-100 hover:bg-red-500/20 text-slate-600 hover:text-red-500 rounded-xl">
+                <button aria-label="Hapus klip" title="Hapus klip" onClick={() => deleteHistory(item.id).then(refresh)} className="px-4 py-2.5 bg-slate-100 hover:bg-red-500/20 text-slate-600 hover:text-red-500 rounded-xl">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>

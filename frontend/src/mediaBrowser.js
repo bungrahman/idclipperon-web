@@ -87,7 +87,7 @@ export async function cutClipInBrowser(args) {
 
 async function cutClipAttempt({ file, start, end, segments = [], style = {},
                                          burnCaptions = false, aspectRatio = '16:9',
-                                         useBorder = false, watermarkText = '', onProgress }, hw) {
+                                         useBorder = false, watermarkText = '', watermarkPos = 'top_right', onProgress }, hw) {
   await ensureAac()
   const info = await getMediaInfo(file)
   const { width, height } = targetSize(info.width, info.height, aspectRatio)
@@ -120,10 +120,14 @@ async function cutClipAttempt({ file, start, end, segments = [], style = {},
       if (watermarkText) {
         const fs = Math.max(16, height * 0.035)
         ctx.font = `700 ${fs}px Arial, sans-serif`
-        ctx.textAlign = 'right'; ctx.textBaseline = 'top'
+        const right = watermarkPos.includes('right'), bottom = watermarkPos.includes('bottom')
+        const wx = watermarkPos === 'center' ? width / 2 : right ? width - 20 : 20
+        const wy = watermarkPos === 'center' ? height / 2 : bottom ? height - 16 : 16
+        ctx.textAlign = watermarkPos === 'center' ? 'center' : right ? 'right' : 'left'
+        ctx.textBaseline = watermarkPos === 'center' ? 'middle' : bottom ? 'bottom' : 'top'
         ctx.lineWidth = fs / 6; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineJoin = 'round'
-        ctx.strokeText(watermarkText, width - 20, 16)
-        ctx.fillStyle = '#fff'; ctx.fillText(watermarkText, width - 20, 16)
+        ctx.strokeText(watermarkText, wx, wy)
+        ctx.fillStyle = '#fff'; ctx.fillText(watermarkText, wx, wy)
       }
       return canvas
     }

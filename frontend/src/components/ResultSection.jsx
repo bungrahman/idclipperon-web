@@ -1,5 +1,5 @@
-import { Copy, Download, Check, Play, Hash, FileText, RefreshCw, Captions } from 'lucide-react'
-import { apiFetch, fileUrl, getKeys } from '../api'
+import { Copy, Download, Check, Hash, FileText, RefreshCw, Captions, Zap, ChevronDown, ChevronRight } from 'lucide-react'
+import { apiFetch, getKeys, getGroqModel } from '../api'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 
@@ -67,7 +67,7 @@ function ClipCard({ clip, index }) {
             setBurnState('done')
         } catch (err) {
             console.error(err)
-            alert(`Bakar caption di browser gagal: ${err.message}. Coba fallback server.`)
+            alert(`Bakar caption di browser gagal: ${err.message}. Coba Chrome/Edge terbaru.`)
             setBurnState(null)
         }
     }
@@ -82,7 +82,7 @@ function ClipCard({ clip, index }) {
             const resp = await apiFetch('/api/analyze', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mode: 'metadata', transcript: clip.transcript, ...getKeys() })
+                body: JSON.stringify({ mode: 'metadata', transcript: clip.transcript, groq_model: getGroqModel(), ...getKeys() })
             })
             if (resp.ok) {
                 const data = (await resp.json()).result
@@ -141,7 +141,7 @@ function ClipCard({ clip, index }) {
                     </span>
                     {clip.virality_score && (
                         <span className="px-3 py-1.5 bg-green-500/90 backdrop-blur-sm rounded-lg text-xs font-bold text-slate-900 flex items-center gap-1">
-                            ⚡ {clip.virality_score}
+                            <Zap className="w-3 h-3" /> {clip.virality_score}
                         </span>
                     )}
                 </div>
@@ -215,7 +215,7 @@ function ClipCard({ clip, index }) {
                                     </button>
                                 )}
                                 <span className="text-slate-500 text-xs">
-                                    {showTranscript ? '▼' : '▶'}
+                                    {showTranscript ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                                 </span>
                             </div>
                         </button>
@@ -246,12 +246,10 @@ function ClipCard({ clip, index }) {
                                 {burnState === 'done' ? 'Caption Selesai' : burnState ? `Membakar ${burnState.pct}%` : 'Bakar Caption (Browser)'}
                             </button>
                         ) : browserBurn === false ? (
-                            <button onClick={handleBurnServer} disabled={burnState && burnState !== 'done'}
-                                title="Browser ini tidak mendukung WebCodecs. Fallback server: antre 1 job, lebih lambat."
-                                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-slate-200 rounded-xl text-sm font-medium transition-colors text-slate-900">
-                                <Captions className="w-4 h-4" />
-                                {burnState === 'done' ? 'Caption Selesai' : burnState ? 'Server memproses...' : 'Bakar Caption (Server, antre)'}
-                            </button>
+                            <span className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800 text-center">
+                                <Captions className="w-4 h-4 shrink-0" />
+                                Bakar caption butuh Chrome/Edge (WebCodecs)
+                            </span>
                         ) : null
                     )}
                     <a
